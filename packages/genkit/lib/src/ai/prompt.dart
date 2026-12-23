@@ -666,11 +666,12 @@ final class Prompt<Input, Output> {
         // An aborted or failed response carries no output; `_parseOutput`
         // returns null for it so the response (and its resumable history)
         // survives a structured-output call.
-        return GenerateResult<Output>(
+        return typedGenerateResult<Output>(
           raw.modelResponse,
           request: raw.modelRequest,
-          output: _parseOutput(options, raw.output),
           cause: raw.cause,
+          hasSchema: _outputSchema != null,
+          parse: () => _parseOutput(options, raw.output),
         );
       },
       input: input,

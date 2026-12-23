@@ -1181,6 +1181,54 @@ Output? parseOutput<Output>(Object? raw, SchemanticType<Output>? schema) {
   return schema == null ? castOutput<Output>(raw) : schema.parse(raw);
 }
 
+/// Builds the typed [GenerateResult] for a finished generate call, with the
+/// output from [parse].
+///
+/// The model replied, but its output may not fit an output schema, e.g. prose
+/// that holds only a number where an object is expected, or a JSON array. That
+/// is a generation failure like a formatter parse failure, so when
+/// [hasSchema] is set it rides back on the response as an INTERNAL error with
+/// the thrown value as `cause` instead of throwing out of `generate`.
+///
+/// Without a schema, [parse] is a plain cast to the caller's `Output`, and a
+/// reply of the wrong shape keeps throwing a `GenkitException` there.
+@internal
+GenerateResult<Output> typedGenerateResult<Output>(
+  ModelResponse response, {
+  required ModelRequest? request,
+  required Object? cause,
+  required bool hasSchema,
+  required Output? Function() parse,
+}) {
+  if (!hasSchema) {
+    return GenerateResult<Output>(
+      response,
+      request: request,
+      output: parse(),
+      cause: cause,
+    );
+  }
+  try {
+    return GenerateResult<Output>(
+      response,
+      request: request,
+      output: parse(),
+      cause: cause,
+    );
+  } catch (e) {
+    response.error = RuntimeError(
+      status: StatusCode.internal.wireName,
+      message: 'model failed to generate output matching expected schema: $e',
+    );
+    return GenerateResult<Output>(
+      response,
+      request: request,
+      output: null,
+      cause: e,
+    );
+  }
+}
+
 /// Parses a streamed chunk's *partial* output, like [parseOutput].
 ///
 /// Partial JSON (e.g. `{"a": null}` while the value is still arriving) often
