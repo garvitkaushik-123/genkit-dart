@@ -1103,6 +1103,104 @@ void main() {
     // `call` and `stream` each build their own copy of the per-call options,
     // so both run with the same arguments and the same assertions: a field
     // dropped from either copy fails here.
+    group('model ref config', () {
+      late List<ModelRequest> modelRequests;
+      late ModelRef<Map<String, dynamic>> ref;
+
+      setUp(() {
+        modelRequests = [];
+        genkit.defineModel(
+          name: 'echo',
+          fn: (request, ctx) async {
+            modelRequests.add(request);
+            return ModelResponse(
+              finishReason: .stop,
+              message: Message(
+                role: .model,
+                content: [TextPart(text: 'ok')],
+              ),
+            );
+          },
+        );
+        ref = modelRef<Map<String, dynamic>>(
+          'echo',
+          config: {'temperature': 0.1},
+        );
+      });
+
+      test(
+        'is used when neither the prompt nor the call sets a config',
+        () async {
+          final prompt = genkit.definePrompt(
+            name: 'refConfig',
+            model: ref,
+            prompt: 'hi',
+          );
+
+          await prompt(null);
+
+          expect(modelRequests.single.config, {'temperature': 0.1});
+        },
+      );
+
+      test('is used when the model is passed on the call', () async {
+        final prompt = genkit.definePrompt(name: 'callModel', prompt: 'hi');
+
+        await prompt(null, model: ref);
+
+        expect(modelRequests.single.config, {'temperature': 0.1});
+      });
+
+      test('is carried by render', () async {
+        final prompt = genkit.definePrompt(
+          name: 'renderConfig',
+          model: ref,
+          prompt: 'hi',
+        );
+
+        final options = await prompt.render(null);
+
+        expect(options.config, {'temperature': 0.1});
+      });
+
+      test('gives way to the prompt config', () async {
+        final prompt = genkit.definePrompt(
+          name: 'promptConfig',
+          model: ref,
+          config: {'topK': 5},
+          prompt: 'hi',
+        );
+
+        await prompt(null);
+
+        expect(modelRequests.single.config, {'topK': 5});
+      });
+
+      test('gives way to the call config', () async {
+        final prompt = genkit.definePrompt(
+          name: 'callConfig',
+          model: ref,
+          prompt: 'hi',
+        );
+
+        await prompt(null, config: {'topK': 5});
+
+        expect(modelRequests.single.config, {'topK': 5});
+      });
+
+      test('a ref without a config leaves the config unset', () async {
+        final prompt = genkit.definePrompt(
+          name: 'bareRef',
+          model: modelRef('echo'),
+          prompt: 'hi',
+        );
+
+        await prompt(null);
+
+        expect(modelRequests.single.config, isNull);
+      });
+    });
+
     group('per-call named options', () {
       late Prompt<dynamic, dynamic> ep;
       late List<GenerateActionOptions> generateRequests;

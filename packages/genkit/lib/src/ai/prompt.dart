@@ -402,10 +402,14 @@ final class Prompt<Input, Output> {
         // Resolve model
         final resolvedModel = opts.model ?? _config.model;
 
-        // Resolve config — merge config maps
+        // Resolve config — merge config maps. A model ref's own config is the
+        // fallback when neither the prompt nor the call sets one, as in
+        // `generate`.
         final configMap = _configToMap(_config.config);
         final optsConfigMap = _configToMap(opts.config);
         final resolvedConfig = <String, dynamic>{
+          if (_config.config == null && opts.config == null)
+            ...?_configToMap(resolvedModel?.config),
           ...?configMap,
           ...?optsConfigMap,
         };
