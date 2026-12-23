@@ -266,7 +266,7 @@ base class BidiModel<CustomOptions>
     metadata['description'] = name;
     final model =
         (metadata['model'] ??= <String, dynamic>{}) as Map<String, dynamic>;
-    model['label'] = name;
+    model['label'] ??= name;
     if (customOptions != null) {
       model['customOptions'] = toJsonSchema(type: customOptions);
     }

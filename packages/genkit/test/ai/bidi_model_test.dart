@@ -43,6 +43,30 @@ void main() {
       );
     });
 
+    test('labels a bidi model with its name by default', () {
+      final model = BidiModel(
+        name: 'myBidiModel',
+        fn: (input, context) async =>
+            ModelResponse(finishReason: FinishReason.stop),
+      );
+      final info = model.metadata['model'] as Map<String, dynamic>;
+      expect(info['label'], 'myBidiModel');
+    });
+
+    test('keeps a label passed in metadata', () {
+      final model = BidiModel(
+        name: 'myBidiModel',
+        metadata: {
+          'model': {'label': 'My Bidi Model', 'stage': 'stable'},
+        },
+        fn: (input, context) async =>
+            ModelResponse(finishReason: FinishReason.stop),
+      );
+      final info = model.metadata['model'] as Map<String, dynamic>;
+      expect(info['label'], 'My Bidi Model');
+      expect(info['stage'], 'stable');
+    });
+
     test('can stream to/from bidi model', () async {
       final model = genkit.defineBidiModel(
         name: 'echoBidiModel',
