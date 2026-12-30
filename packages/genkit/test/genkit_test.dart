@@ -397,6 +397,42 @@ void main() {
       expect(chunkOutputs.single, isA<double>());
     });
 
+    group('typed outputSchema with a non-object extracted value', () {
+      for (final reply in [
+        'Here are 3 dishes you might like.',
+        'Try "Tonkotsu ramen" today.',
+        '[1, 2, 3]',
+      ]) {
+        test('returns an INTERNAL error for "$reply"', () async {
+          genkit.defineModel(
+            name: 'proseModel',
+            fn: (request, context) async => ModelResponse(
+              finishReason: FinishReason.stop,
+              message: Message(
+                role: Role.model,
+                content: [TextPart(text: reply)],
+              ),
+            ),
+          );
+
+          final result = await genkit.generate(
+            model: modelRef('proseModel'),
+            prompt: 'test',
+            outputSchema: TestToolInput.$schema,
+          );
+
+          expect(result.output, isNull);
+          expect(result.modelResponse.error?.status, 'INTERNAL');
+          expect(
+            result.modelResponse.error?.message,
+            contains('model failed to generate output matching'),
+          );
+          expect(result.cause, isNotNull);
+          expect(result.text, reply);
+        });
+      }
+    });
+
     test(
       'a wrong-shaped reply for a schemaless Output is a GenkitException',
       () async {

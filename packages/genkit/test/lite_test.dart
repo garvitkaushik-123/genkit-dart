@@ -18,6 +18,7 @@ import 'package:genkit/genkit.dart';
 import 'package:genkit/lite.dart' as lite;
 import 'package:http/http.dart' as http;
 import 'package:mockito/mockito.dart';
+import 'package:schemantic/schemantic.dart';
 import 'package:test/test.dart';
 
 import 'remote_model_test.mocks.dart';
@@ -210,6 +211,29 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('lite generate reports a non-object value for a typed schema', () async {
+    final model = Model<void>(
+      name: 'proseTestModel',
+      fn: (request, context) async => ModelResponse(
+        finishReason: FinishReason.stop,
+        message: Message(
+          role: Role.model,
+          content: [TextPart(text: 'Here are 3 dishes you might like.')],
+        ),
+      ),
+    );
+
+    final result = await lite.generate(
+      model: model,
+      prompt: 'Hello',
+      outputSchema: SchemanticType.map(.string(), .string()),
+    );
+
+    expect(result.output, isNull);
+    expect(result.modelResponse.error?.status, 'INTERNAL');
+    expect(result.cause, isNotNull);
   });
 
   test('lite generate parses a whole-number reply into a double', () async {

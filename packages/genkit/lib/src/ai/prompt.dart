@@ -595,6 +595,8 @@ final class Prompt<Input, Output> {
     GenerateActionOptions request,
     Object? raw, {
     bool partial = false,
+    ModelResponse? response,
+    void Function(Object cause)? onError,
   }) {
     // Compared without resolving the prompt's schema, which may be deferred
     // and undefined when the call brought its own.
@@ -603,9 +605,12 @@ final class Prompt<Input, Output> {
     if (switchedFormat) {
       return _isUnconstrained<Output>() ? raw as Output? : null;
     }
-    return partial
-        ? parsePartialOutput(raw, _outputSchema)
-        : parseOutput(raw, _outputSchema);
+    if (partial) return parsePartialOutput(raw, _outputSchema);
+    if (response == null) return parseOutput(raw, _outputSchema);
+    final parsed = parseOutputOrError(response, raw, _outputSchema);
+    final cause = parsed.cause;
+    if (cause != null) onError?.call(cause);
+    return parsed.output;
   }
 
   /// Internal generate implementation shared by [call] and [stream].
@@ -666,11 +671,18 @@ final class Prompt<Input, Output> {
         // An aborted or failed response carries no output; `_parseOutput`
         // returns null for it so the response (and its resumable history)
         // survives a structured-output call.
+        Object? parseCause;
+        final output = _parseOutput(
+          options,
+          raw.output,
+          response: raw.modelResponse,
+          onError: (e) => parseCause = e,
+        );
         return GenerateResult<Output>(
           raw.modelResponse,
           request: raw.modelRequest,
-          output: _parseOutput(options, raw.output),
-          cause: raw.cause,
+          output: output,
+          cause: raw.cause ?? parseCause,
         );
       },
       input: input,

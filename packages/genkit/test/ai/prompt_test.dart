@@ -1517,6 +1517,26 @@ void main() {
       );
     });
 
+    test(
+      'a non-object value for a typed outputSchema is an INTERNAL error',
+      () async {
+        defineEchoModel('m', 'Here are 3 dishes you might like.');
+        final ep = genkit.definePrompt(
+          name: 'typed',
+          model: modelRef('m'),
+          outputSchema: _jokeSchema,
+          prompt: 'Tell a joke',
+        );
+
+        final result = await ep(null);
+
+        expect(result.output, isNull);
+        expect(result.modelResponse.error?.status, 'INTERNAL');
+        expect(result.cause, isNotNull);
+        expect(result.text, 'Here are 3 dishes you might like.');
+      },
+    );
+
     test('a wrong-shaped reply for a scalar Output is a GenkitException', () {
       defineEchoModel('m', '{"a": 1}');
       final ep = defineSchemaless<String>(

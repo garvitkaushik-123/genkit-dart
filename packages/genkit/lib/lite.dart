@@ -162,11 +162,16 @@ Future<GenerateResult<Output>> generate<Output, C>({
     resume: interruptRespond,
     restart: interruptRestart,
   );
+  final parsed = parseOutputOrError(
+    raw.modelResponse,
+    raw.output,
+    outputSchema,
+  );
   return GenerateResult<Output>(
     raw.modelResponse,
     request: raw.modelRequest,
-    output: parseOutput(raw.output, outputSchema),
-    cause: raw.cause,
+    output: parsed.output,
+    cause: raw.cause ?? parsed.cause,
   );
 }
 

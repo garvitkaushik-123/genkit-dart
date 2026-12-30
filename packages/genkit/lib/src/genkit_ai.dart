@@ -162,11 +162,16 @@ base class GenkitAI {
     // An aborted response carries no output; `parseOutput` maps that to null,
     // so the aborted response (with its resumable history) survives
     // structured output calls too.
+    final parsed = parseOutputOrError(
+      result.modelResponse,
+      result.output,
+      outputSchema,
+    );
     return GenerateResult(
       result.modelResponse,
       request: result.modelRequest,
-      output: parseOutput(result.output, outputSchema),
-      cause: result.cause,
+      output: parsed.output,
+      cause: result.cause ?? parsed.cause,
     );
   }
 

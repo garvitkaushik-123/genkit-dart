@@ -1181,6 +1181,35 @@ Output? parseOutput<Output>(Object? raw, SchemanticType<Output>? schema) {
   return schema == null ? castOutput<Output>(raw) : schema.parse(raw);
 }
 
+/// Parses [raw] with [schema] for a finished [response], without throwing.
+///
+/// The formatter can extract a value of the wrong root type from prose (a
+/// number or a quoted string where an object is expected), which a typed
+/// schema's `parse` rejects with a bare `TypeError`. Like a formatter parse
+/// failure, that is a generation failure rather than a caller bug: the
+/// response comes back with an INTERNAL `response.error`, a null output and
+/// the failure as `cause`.
+///
+/// A failed [castOutput] (no schema) still throws; that is a mismatch between
+/// the caller's `Output` type and the output format, not a model error.
+@internal
+({Output? output, Object? cause}) parseOutputOrError<Output>(
+  ModelResponse response,
+  Object? raw,
+  SchemanticType<Output>? schema,
+) {
+  if (schema == null) return (output: parseOutput(raw, schema), cause: null);
+  try {
+    return (output: parseOutput(raw, schema), cause: null);
+  } catch (e) {
+    response.error = RuntimeError(
+      status: StatusCode.internal.wireName,
+      message: 'model failed to generate output matching expected schema: $e',
+    );
+    return (output: null, cause: e);
+  }
+}
+
 /// Parses a streamed chunk's *partial* output, like [parseOutput].
 ///
 /// Partial JSON (e.g. `{"a": null}` while the value is still arriving) often
